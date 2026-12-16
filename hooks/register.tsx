@@ -182,6 +182,14 @@ const MOOD_LINE: Record<Mood, string> = {
   sleepy: 'Zzz… the numbers arrive with Claude’s first reply.',
 }
 
+/** The mood line on the white-pink header card: deep tones that read on it. */
+const MOOD_ON_BLUSH: Record<Mood, string> = {
+  happy: '#1e7d55',
+  worried: '#9a6400',
+  dizzy: '#b8324f',
+  sleepy: '#7a4a6e',
+}
+
 const TEXT_COLOR: Record<Level, string | undefined> = {
   ok: INK.ok,
   warn: INK.warn,
@@ -319,7 +327,7 @@ export const register: Register = on => {
     if (e.props.placement === 'widget') {
       const pct = (l: DashboardLimit | undefined) => (l ? `${Math.round(l.percentUsed)}%` : '–')
       return (
-        <Box flexDirection="row" gap={1} alignItems="center" backgroundColor={INK.bg}>
+        <Box flexDirection="row" gap={1} alignItems="center" backgroundColor={INK.bg} paddingX={2} paddingY={1}>
           {art('w-mascot', mascot(mood), `dashboard mascot, ${mood}`, 2)}
           <Box flexDirection="column">
             <Text color={INK.text}>
@@ -338,13 +346,19 @@ export const register: Register = on => {
       : mascot(mood)
     const header = (
       <Box flexDirection="column" gap={1}>
-        <Box flexDirection="row" gap={1} alignItems="center">
-          {art('banner', banner, `Dashboard, the mascot looks ${mood}`, 3)}
-          {wideArt ? null : <Text color={INK.text} bold>DASHBOARD</Text>}
+        <Box flexDirection="column" gap={1} backgroundColor={INK.blush} borderStyle="bold" borderColor={INK.border} paddingX={2} paddingY={1}>
+          <Box flexDirection="row" gap={1} alignItems="center">
+            {art('banner', banner, `Dashboard, the mascot looks ${mood}`, 3)}
+            {wideArt ? null : (
+              <Text color={INK.onBlush} bold>
+                DASHBOARD
+              </Text>
+            )}
+          </Box>
+          <Text color={MOOD_ON_BLUSH[mood]} bold>
+            ♥ {MOOD_LINE[mood]}
+          </Text>
         </Box>
-        <Text color={mood === 'happy' ? INK.ok : mood === 'sleepy' ? INK.dim : mood === 'worried' ? INK.warn : INK.bad}>
-          ♥ {MOOD_LINE[mood]}
-        </Text>
         <Box flexDirection="row" gap={1} flexWrap="wrap" alignItems="center">
           <Button key="tab:limits" hotkey="1" variant={current === 'limits' ? 'primary' : 'secondary'} onPress={() => update($, tab, () => 'limits' as DashboardTab)}>
             ♥ Limits
@@ -646,7 +660,7 @@ export const register: Register = on => {
       )
 
     return (
-      <Box flexDirection="column" gap={1} backgroundColor={INK.bg}>
+      <Box flexDirection="column" gap={1} backgroundColor={INK.bg} paddingX={3} paddingY={2} minHeight="100%" flexGrow={1}>
         {header}
         {current === 'limits' ? limitsTab : installedTab}
       </Box>

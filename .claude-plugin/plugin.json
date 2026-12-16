@@ -1,7 +1,7 @@
 {
   "name": "dashboard",
   "displayName": "Pixel Dashboard",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "A read-only pixel-art sidebar for Claude Code: your 5-hour and weekly limits, context fill and session cost, plus every local plugin, mod, skill and MCP server with its commands, skills and tools.",
   "author": { "name": "mischhart-bsc", "url": "https://github.com/mischhart-bsc" },
   "homepage": "https://github.com/mischhart-bsc/claude-dashboard",

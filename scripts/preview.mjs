@@ -30,8 +30,10 @@ const meter = (iconName, label, percent, caption, level, unit = 'used') => `
   </div>`
 
 const header = (mood, line, active) => `
-  <div class="banner">${svg(px.row([px.mascot(mood), px.plate(px.textGrid('DASHBOARD', 'o', 'b'))], 3), 3)}</div>
-  <div class="mood ${mood}">♥ ${line}</div>
+  <div class="hero">
+    <div class="banner">${svg(px.row([px.mascot(mood), px.plate(px.textGrid('DASHBOARD', 'o', 'b'))], 3), 3)}</div>
+    <div class="mood ${mood}">♥ ${line}</div>
+  </div>
   <div class="tabs">
     <span class="btn ${active === 'limits' ? 'primary' : ''}">♥ Limits</span>
     <span class="btn ${active === 'installed' ? 'primary' : ''}">★ Installed</span>
@@ -94,7 +96,7 @@ const installed = `
       row('●', 'ok', 'github@claude-plugins', 'v2.0.1 · user'),
       row('○', 'off', 'linter@acme-tools', 'v0.9.0 · project · disabled'),
     ])}
-    ${group('star', 'MODS', 1, [row('●', 'ok', 'dashboard@claude-dashboard', 'v1.2.0 · user')])}
+    ${group('star', 'MODS', 1, [row('●', 'ok', 'dashboard@claude-dashboard', 'v1.2.1 · user')])}
     ${group('cloud', 'ACCOUNT PLUGINS', 3, [
       row('●', 'ok', 'claude-code-setup', 'v1.0.1 · account'),
       row('●', 'ok', 'superpowers', 'v7.1.0 · account'),
@@ -111,11 +113,12 @@ const css = `
   h1 { margin: 0 0 4px; font-size: 15px; color: ${px.INK.accent}; letter-spacing: .5px; }
   .sub { color: ${px.INK.dim}; margin-bottom: 18px; }
   .panes { display: flex; gap: 24px; align-items: flex-start; }
-  .pane { width: 452px; background: ${px.INK.bg}; border: 1px solid ${px.INK.card}; border-radius: 10px; padding: 14px 16px 18px; }
+  .pane { width: 470px; background: ${px.INK.bg}; border: 1px solid ${px.INK.card}; border-radius: 10px; padding: 22px 26px 26px; }
   .title { color: ${px.INK.dim}; font-size: 12px; margin-bottom: 10px; }
   svg { display: block; image-rendering: pixelated; }
   .banner { margin-bottom: 8px; }
-  .mood.happy { color: ${px.INK.ok}; } .mood.worried { color: ${px.INK.warn}; } .mood.dizzy { color: ${px.INK.bad}; }
+  .hero { background: ${px.INK.blush}; border: 3px solid ${px.INK.border}; padding: 10px 14px; margin-bottom: 10px; }
+  .mood { font-weight: bold; } .mood.happy { color: #1e7d55; } .mood.worried { color: #9a6400; } .mood.dizzy { color: #b8324f; }
   .tabs { display: flex; gap: 8px; margin: 10px 0 6px; }
   .btn { border: 2px solid ${px.INK.card}; padding: 2px 10px; border-radius: 4px; color: ${px.INK.text}; }
   .btn.primary { background: ${px.INK.accent}; border-color: ${px.INK.accent}; color: #3d1f3c; font-weight: bold; }

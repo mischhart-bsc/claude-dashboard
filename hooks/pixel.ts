@@ -10,7 +10,7 @@ export type Grid = readonly string[]
 
 export const PALETTE: Readonly<Record<string, string>> = {
   o: '#2b2340', // outline and ink
-  w: '#fff8f0', // paper white
+  w: '#ffe9f4', // white-pink paper
   h: '#ffffff', // highlight
   p: '#f5b8e4', // pink-lavender body
   d: '#e08fcf', // pink-lavender shade
@@ -43,6 +43,8 @@ export const INK = {
   text: '#fff0f8', // main text
   dim: '#d8a9c8', // quiet text
   accent: '#ff9fd6', // links, buttons, highlights
+  blush: '#ffe4f2', // white-pink: the light contrast ground
+  onBlush: '#5a2350', // dark berry text on white-pink
   ok: '#8ee8b9', // fine
   warn: '#ffd479', // careful
   bad: '#ff8597', // trouble
