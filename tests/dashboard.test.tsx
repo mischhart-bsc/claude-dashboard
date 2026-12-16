@@ -132,29 +132,39 @@ type Body = Extract<Parameters<typeof test>[1], (...args: any[]) => any>
 type On = Parameters<Body>[1]
 type Overrides = { usage?: SessionUsage; onOpen?: (id: string) => void; brokenExe?: string }
 
+/**
+ * The fixture's own spelling of a path. The fixtures use Windows paths; on
+ * macOS and Linux those are not absolute, so the engine puts the working
+ * folder in front of them (/Users/runner/…/C:/Users/tester/…): drop it.
+ */
+function fixturePath(p: string): string {
+  return p.replace(/\\/g, '/').replace(/^.*?(?=[A-Za-z]:\/)/, '')
+}
+
 function machine(on: On, runs: string[][], o: Overrides = {}) {
   on('env.get', (_, e) =>
     // Like a desktop session: no CLAUDE_CODE_EXECPATH, claude not on PATH.
     ({ value: e.name === 'USERPROFILE' ? 'C:\\Users\\tester' : e.name === 'LOCALAPPDATA' ? 'C:\\Users\\tester\\AppData\\Local' : undefined }),
   )
-  on('fs.exists', (_, e) => ({ value: EXES.has(e.path.replace(/\\/g, '/')) || FILES[e.path.replace(/\\/g, '/')] !== undefined }))
+  on('fs.exists', (_, e) => ({ value: EXES.has(fixturePath(e.path)) || FILES[fixturePath(e.path)] !== undefined }))
   on('session.version', () => ({ value: { version: '2.1.345', base: '2.1.345' } }))
   on('session.cwd', () => ({ value: CWD }))
   on('fs.read', (_, e) => {
-    const t = FILES[e.path.replace(/\\/g, '/')]
+    const t = FILES[fixturePath(e.path)]
     if (t === undefined) throw new Error(`ENOENT ${e.path}`)
     return { value: t }
   })
   on('fs.list', (_, e) => {
-    const d = DIRS[e.path.replace(/\\/g, '/')]
+    const d = DIRS[fixturePath(e.path)]
     if (!d) throw new Error(`ENOENT ${e.path}`)
     return { value: d.map(x => ({ ...x, size: 0, mtimeMs: 0, isLink: false })) }
   })
   on('process.run', (_, e) => {
-    runs.push([...e.argv])
-    if (e.argv[0] === 'claude') throw new Error("ENOENT: Command 'claude' not found")
-    if (e.argv[0] === o.brokenExe) throw new Error('EACCES: permission denied')
-    const out = e.argv[1] === 'plugin' ? PLUGIN_LIST : e.argv[1] === 'mcp' ? MCP_LIST : ''
+    const argv = [e.argv[0] === undefined ? '' : fixturePath(e.argv[0]), ...e.argv.slice(1)]
+    runs.push(argv)
+    if (argv[0] === 'claude') throw new Error("ENOENT: Command 'claude' not found")
+    if (argv[0] === o.brokenExe) throw new Error('EACCES: permission denied')
+    const out = argv[1] === 'plugin' ? PLUGIN_LIST : argv[1] === 'mcp' ? MCP_LIST : ''
     return { value: { exitCode: 0, stdout: out, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
   })
   on('command.list', () => ({
