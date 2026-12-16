@@ -12,8 +12,8 @@ export const PALETTE: Readonly<Record<string, string>> = {
   o: '#2b2340', // outline and ink
   w: '#fff8f0', // paper white
   h: '#ffffff', // highlight
-  p: '#c9b6ff', // lavender body
-  d: '#a48df0', // lavender shade
+  p: '#f5b8e4', // pink-lavender body
+  d: '#e08fcf', // pink-lavender shade
   b: '#ff8fab', // pink
   s: '#8ecbff', // sky
   S: '#5aa7e8', // sky shade
@@ -27,9 +27,28 @@ export const PALETTE: Readonly<Record<string, string>> = {
   r: '#ff6b6b', // coral
   R: '#d94a5a', // coral shade
   '4': '#ffb0a8', // coral light
-  t: '#ece6f7', // empty track
-  T: '#cfc6e6', // empty track shade
+  t: '#fbe7f3', // empty track
+  T: '#e6c3da', // empty track shade
 }
+
+/**
+ * The pane's own colors. The pane paints its own berry-pink ground, so every
+ * text color is set here too: theme colors are made for the theme's own
+ * ground and would not read on this one in a light or a dark theme.
+ */
+export const INK = {
+  bg: '#3d1f3c', // berry ground
+  card: '#4d2749', // a card on it
+  border: '#f49acb', // pink rim
+  text: '#fff0f8', // main text
+  dim: '#d8a9c8', // quiet text
+  accent: '#ff9fd6', // links, buttons, highlights
+  ok: '#8ee8b9', // fine
+  warn: '#ffd479', // careful
+  bad: '#ff8597', // trouble
+  info: '#a6d8ff', // facts, kinds
+  off: '#a9849d', // disabled
+} as const
 
 export type Level = 'ok' | 'warn' | 'danger' | 'info' | 'idle'
 

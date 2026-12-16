@@ -15,7 +15,7 @@ import {
   safeHomepage,
 } from '../hooks/collect'
 import { isStale, resetText } from '../hooks/register'
-import { barGrid, filledSegments, ICONS, mascot, moodOf, plate, textGrid, toCells, toSvg } from '../hooks/pixel'
+import { barGrid, filledSegments, ICONS, INK, mascot, moodOf, plate, textGrid, toCells, toSvg } from '../hooks/pixel'
 
 // ---------- fixtures: a fake machine ----------
 
@@ -146,7 +146,7 @@ const PANE = {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Body = Extract<Parameters<typeof test>[1], (...args: any[]) => any>
 type On = Parameters<Body>[1]
-type Overrides = { usage?: SessionUsage; onOpen?: (id: string) => void; brokenExe?: string; onRegister?: (name: string) => void }
+type Overrides = { usage?: SessionUsage; onOpen?: (id: string, backgroundColor?: string) => void; brokenExe?: string; onRegister?: (name: string) => void }
 
 /**
  * The fixture's own spelling of a path. The fixtures use Windows paths; on
@@ -215,7 +215,7 @@ function machine(on: On, runs: string[][], o: Overrides = {}) {
     },
   }))
   on('ui.open', (_, e) => {
-    o.onOpen?.(e.id)
+    o.onOpen?.(e.id, typeof e.backgroundColor === 'string' ? e.backgroundColor : undefined)
     return { value: { isPlaced: true } }
   })
   on('command.register', (_, e) => {
@@ -485,6 +485,26 @@ test('the filter narrows the list; groups fold', async ($, on) => {
   expect(folded.includes('Spinner verbs')).toBe(false)
   expect(folded).toContain('▸ PLUGINS')
   await ui.unmount()
+})
+
+test('the pane paints its own pink ground, and every text has its own color', async ($, on) => {
+  const grounds: (string | undefined)[] = []
+  machine(on, [], { onOpen: (_, bg) => grounds.push(bg) })
+  await $.session.start({ cwd: CWD, surface: 'desktop', isInteractive: true })
+  expect(grounds.length > 0).toBe(true)
+  expect(grounds.every(g => g === INK.bg)).toBe(true)
+
+  for (const surface of ['desktop', 'terminal'] as const) {
+    const ui = await $.ui.mount({ ...PANE, surface })
+    await ui.press({ key: 'refresh' })
+    for (const t of ['tab:limits', 'tab:installed']) {
+      await ui.press({ key: t })
+      // Theme colors are made for the theme's own ground: none may be left to it.
+      const loose = (await ui.findAll({ type: 'Text' })).filter(x => typeof x.props.color !== 'string')
+      expect(loose.map(x => x.text)).toEqual([])
+    }
+    await ui.unmount()
+  }
 })
 
 test('a copy of claude that will not start is skipped for the next one', async ($, on) => {

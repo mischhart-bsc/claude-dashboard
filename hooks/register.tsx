@@ -14,6 +14,7 @@ import { collect, UNKNOWN } from './collect'
 import {
   barGrid,
   ICONS,
+  INK,
   levelOf,
   mascot,
   moodOf,
@@ -104,7 +105,11 @@ function refresh($: $): Promise<void> {
 
 async function openPane($: $, focus = false): Promise<boolean> {
   try {
-    const r = await $.ui.open(focus ? { id: PANE, title: TITLE, focus: true } : { id: PANE, title: TITLE })
+    // The pane paints its own berry-pink ground under the body (a request the
+    // surface may decline; the root Box paints it as well).
+    const r = await $.ui.open(
+      focus ? { id: PANE, title: TITLE, focus: true, backgroundColor: INK.bg } : { id: PANE, title: TITLE, backgroundColor: INK.bg },
+    )
     return r.isPlaced
   } catch {
     return false
@@ -178,10 +183,10 @@ const MOOD_LINE: Record<Mood, string> = {
 }
 
 const TEXT_COLOR: Record<Level, string | undefined> = {
-  ok: 'success',
-  warn: 'warning',
-  danger: 'error',
-  info: 'suggestion',
+  ok: INK.ok,
+  warn: INK.warn,
+  danger: INK.bad,
+  info: INK.info,
   idle: undefined,
 }
 
@@ -198,12 +203,12 @@ const GROUPS: { group: Group; title: string; icon: string }[] = [
 
 /** The glyph and color an entry's row starts with. */
 export function glyphOf(x: DashboardEntry): [string, string | undefined] {
-  if (x.update === 'available') return ['▲', 'warning']
-  if (x.attention) return ['!', 'error']
-  if (x.enabled === 'no') return ['○', 'inactive']
-  if (x.enabled === 'pending approval') return ['◔', 'warning']
-  if (x.enabled === 'yes') return ['●', 'success']
-  return ['◌', 'inactive']
+  if (x.update === 'available') return ['▲', INK.warn]
+  if (x.attention) return ['!', INK.bad]
+  if (x.enabled === 'no') return ['○', INK.off]
+  if (x.enabled === 'pending approval') return ['◔', INK.warn]
+  if (x.enabled === 'yes') return ['●', INK.ok]
+  return ['◌', INK.off]
 }
 
 export function matchesFilter(x: DashboardEntry, q: string): boolean {
@@ -314,13 +319,13 @@ export const register: Register = on => {
     if (e.props.placement === 'widget') {
       const pct = (l: DashboardLimit | undefined) => (l ? `${Math.round(l.percentUsed)}%` : '–')
       return (
-        <Box flexDirection="row" gap={1} alignItems="center">
+        <Box flexDirection="row" gap={1} alignItems="center" backgroundColor={INK.bg}>
           {art('w-mascot', mascot(mood), `dashboard mascot, ${mood}`, 2)}
           <Box flexDirection="column">
-            <Text>
+            <Text color={INK.text}>
               5h {pct(fiveHour)} · week {pct(weekly)}
             </Text>
-            <Text dimColor>context {use.contextPercent === undefined ? '–' : `${Math.round(use.contextPercent)}%`}</Text>
+            <Text color={INK.dim}>context {use.contextPercent === undefined ? '–' : `${Math.round(use.contextPercent)}%`}</Text>
           </Box>
         </Box>
       )
@@ -335,9 +340,9 @@ export const register: Register = on => {
       <Box flexDirection="column" gap={1}>
         <Box flexDirection="row" gap={1} alignItems="center">
           {art('banner', banner, `Dashboard, the mascot looks ${mood}`, 3)}
-          {wideArt ? null : <Text bold>DASHBOARD</Text>}
+          {wideArt ? null : <Text color={INK.text} bold>DASHBOARD</Text>}
         </Box>
-        <Text color={mood === 'happy' ? 'success' : mood === 'sleepy' ? undefined : mood === 'worried' ? 'warning' : 'error'} dimColor={mood === 'sleepy'}>
+        <Text color={mood === 'happy' ? INK.ok : mood === 'sleepy' ? INK.dim : mood === 'worried' ? INK.warn : INK.bad}>
           ♥ {MOOD_LINE[mood]}
         </Text>
         <Box flexDirection="row" gap={1} flexWrap="wrap" alignItems="center">
@@ -351,7 +356,7 @@ export const register: Register = on => {
             {isBusy ? '… Reading' : '↻ Refresh'}
           </Button>
         </Box>
-        <Text dimColor>
+        <Text color={INK.dim}>
           {isBusy ? 'Reading…' : `Updated ${ago(Math.max(snap.at, use.at), now)}`} · read-only
         </Text>
       </Box>
@@ -361,7 +366,7 @@ export const register: Register = on => {
     const segments = Svg ? 24 : Math.max(8, Math.min(24, Math.floor((columns - 3) / 3)))
 
     const card = (key: string, children: RenderChildren[]) => (
-      <Box key={key} flexDirection="column" borderStyle="bold" borderColor="subtle" paddingX={1} marginBottom={1}>
+      <Box key={key} flexDirection="column" borderStyle="bold" borderColor={INK.border} backgroundColor={INK.card} paddingX={1} marginBottom={1}>
         {children}
       </Box>
     )
@@ -379,20 +384,20 @@ export const register: Register = on => {
         <Box key="top" flexDirection="row" justifyContent="space-between" alignItems="center" gap={1}>
           <Box flexDirection="row" gap={1} alignItems="center">
             {art(`${key}-icon`, ICONS[icon] ?? [], `${icon} icon`, 2)}
-            <Text bold>{label}</Text>
+            <Text color={INK.text} bold>{label}</Text>
           </Box>
           {percent === undefined ? (
-            <Text dimColor>{UNKNOWN}</Text>
+            <Text color={INK.dim}>{UNKNOWN}</Text>
           ) : Svg ? (
             art(`${key}-pct`, plate(textGrid(`${Math.round(percent)}%`, 'o', TEXT_SHADOW[level]), 'w', 1), `${Math.round(percent)}% ${unit}`, 3)
           ) : (
-            <Text bold color={TEXT_COLOR[level]}>
+            <Text bold color={TEXT_COLOR[level] ?? INK.text}>
               {Math.round(percent)}% {unit}
             </Text>
           )}
         </Box>,
         percent === undefined ? null : art(`${key}-bar`, barGrid(percent, segments, level), `${Math.round(percent)}% ${unit}`, 3),
-        <Text key="cap" dimColor wrap="wrap">
+        <Text color={INK.dim} key="cap" wrap="wrap">
           {caption}
         </Text>,
       ])
@@ -428,15 +433,15 @@ export const register: Register = on => {
               <Box key="top" flexDirection="row" justifyContent="space-between" alignItems="center" gap={1}>
                 <Box flexDirection="row" gap={1} alignItems="center">
                   {art('cost-icon', ICONS.coin ?? [], 'coin icon', 2)}
-                  <Text bold>Session cost</Text>
+                  <Text color={INK.text} bold>Session cost</Text>
                 </Box>
-                {Svg ? art('cost-sum', plate(textGrid(money(use.costUsd), 'o', 'y'), 'w', 1), money(use.costUsd), 3) : <Text bold>{money(use.costUsd)}</Text>}
+                {Svg ? art('cost-sum', plate(textGrid(money(use.costUsd), 'o', 'y'), 'w', 1), money(use.costUsd), 3) : <Text color={INK.text} bold>{money(use.costUsd)}</Text>}
               </Box>,
-              <Text key="cap" dimColor wrap="wrap">
+              <Text color={INK.dim} key="cap" wrap="wrap">
                 Claude Code’s own estimate{use.costIsPartial ? ' (some models have no known price)' : ''}, not your bill.
               </Text>,
             ])}
-        <Text dimColor wrap="wrap">
+        <Text color={INK.dim} wrap="wrap">
           Limits come from the last reply, read {ago(use.at, now)}. Only Claude subscriptions (Pro, Max) report them.
         </Text>
       </Box>
@@ -450,9 +455,9 @@ export const register: Register = on => {
     const field = (label: string, value: string, color?: string) => (
       <Box key={`f-${label}`} flexDirection="row" gap={1}>
         <Box width={10} flexShrink={0}>
-          <Text dimColor>{label}</Text>
+          <Text color={INK.dim}>{label}</Text>
         </Box>
-        <Text wrap="wrap" color={color}>
+        <Text wrap="wrap" color={color ?? INK.text}>
           {value}
         </Text>
       </Box>
@@ -463,33 +468,33 @@ export const register: Register = on => {
       return (
         <Box key="details" flexDirection="column" paddingLeft={2} marginBottom={1}>
           {x.description ? (
-            <Text key="desc" wrap="wrap">
+            <Text color={INK.text} key="desc" wrap="wrap">
               {x.description}
             </Text>
           ) : null}
-          {x.attention ? field('Look', x.attention, 'warning') : null}
+          {x.attention ? field('Look', x.attention, INK.warn) : null}
           {field(
             'Version',
             x.update === 'available' && x.latest && x.latest !== UNKNOWN ? `${x.version} → ${x.latest}` : x.version,
-            x.update === 'available' ? 'warning' : undefined,
+            x.update === 'available' ? INK.warn : undefined,
           )}
           {x.updateNote ? field('Catalog', x.updateNote) : null}
           {field('Scope', x.scope)}
-          {field('Enabled', enabledWord(x), x.enabled === 'no' ? 'inactive' : undefined)}
-          {x.status ? field('Status', x.status, x.attention ? 'error' : undefined) : null}
+          {field('Enabled', enabledWord(x), x.enabled === 'no' ? INK.off : undefined)}
+          {x.status ? field('Status', x.status, x.attention ? INK.bad : undefined) : null}
           {field('From', x.origin)}
           {x.installed ? field('Installed', x.installed) : null}
           {x.path ? field('Folder', x.path) : null}
           {x.homepage ? (
             <Box key="f-home" flexDirection="row" gap={1}>
               <Box width={10} flexShrink={0}>
-                <Text dimColor>Homepage</Text>
+                <Text color={INK.dim}>Homepage</Text>
               </Box>
               <Link href={x.homepage} label={x.homepage} />
             </Box>
           ) : null}
           {x.items.length === 0 ? (
-            <Text key="none" dimColor>
+            <Text color={INK.dim} key="none">
               {x.itemsNote ?? 'No commands, skills or tools found.'}
             </Text>
           ) : (
@@ -497,13 +502,13 @@ export const register: Register = on => {
               const items = x.items.filter(i => i.kind === kind)
               return (
                 <Box key={`kind-${kind}`} flexDirection="column" marginTop={1}>
-                  <Text bold color="suggestion">
+                  <Text bold color={INK.info}>
                     {kind === 'mcp' ? 'MCP servers' : `${kind}s`} ({items.length})
                   </Text>
                   {items.map((i, n) => (
-                    <Text key={`item-${n}`} wrap="truncate-end">
+                    <Text color={INK.text} key={`item-${n}`} wrap="truncate-end">
                       · {i.name}
-                      {i.description ? <Text dimColor> — {i.description}</Text> : null}
+                      {i.description ? <Text color={INK.dim}> — {i.description}</Text> : null}
                     </Text>
                   ))}
                 </Box>
@@ -526,7 +531,11 @@ export const register: Register = on => {
       return (
         <Box key={`row-${x.id}`} flexDirection="column">
           <Button key={`entry:${x.id}`} plain label={`${x.name}, ${facts}`} onPress={toggleOpen(x.id)}>
-            <Text color={color}>{glyph}</Text> {isOpen ? '▾' : '▸'} {x.name} <Text dimColor>{facts}</Text>
+            <Text color={color ?? INK.text}>{glyph}</Text>{' '}
+            <Text color={INK.text}>
+              {isOpen ? '▾' : '▸'} {x.name}
+            </Text>{' '}
+            <Text color={INK.dim}>{facts}</Text>
           </Button>
           {isOpen ? details(x) : null}
         </Box>
@@ -550,24 +559,24 @@ export const register: Register = on => {
 
     const installedTab =
       snap.at === 0 ? (
-        <Text dimColor>{isBusy ? 'Reading what is installed…' : 'Nothing read yet. Press Refresh.'}</Text>
+        <Text color={INK.dim}>{isBusy ? 'Reading what is installed…' : 'Nothing read yet. Press Refresh.'}</Text>
       ) : (
         <Box flexDirection="column">
-          <Text key="summary" wrap="wrap">
+          <Text color={INK.text} key="summary" wrap="wrap">
             {summary}
-            {updates ? <Text color="warning"> · ▲ {updates} update{updates === 1 ? '' : 's'}</Text> : null}
+            {updates ? <Text color={INK.warn}> · ▲ {updates} update{updates === 1 ? '' : 's'}</Text> : null}
           </Text>
           {attention.length
             ? card('attention', [
                 <Box key="top" flexDirection="row" gap={1} alignItems="center">
                   {art('alert-icon', ICONS.alert ?? [], 'alert icon', 2)}
-                  <Text bold color="warning">
+                  <Text bold color={INK.warn}>
                     Needs a look ({attention.length})
                   </Text>
                 </Box>,
                 ...attention.map(x => (
                   <Button key={`look:${x.id}`} plain label={`${x.name}: ${x.attention}`} onPress={toggleOpen(x.id)}>
-                    · {x.name} <Text dimColor>— {x.attention}</Text>
+                    <Text color={INK.text}>· {x.name}</Text> <Text color={INK.dim}>— {x.attention}</Text>
                   </Button>
                 )),
               ])
@@ -584,14 +593,14 @@ export const register: Register = on => {
             />
             {query ? (
               <Button key="clear-filter" plain onPress={() => update($, filter, () => '')}>
-                ✕ clear
+                <Text color={INK.accent}>✕ clear</Text>
               </Button>
             ) : null}
             <Button key="expand-all" plain onPress={() => update($, expanded, () => visible.map(x => x.id))}>
-              ▾ open all
+              <Text color={INK.accent}>▾ open all</Text>
             </Button>
             <Button key="collapse-all" plain onPress={() => update($, expanded, () => [])}>
-              ▸ close all
+              <Text color={INK.accent}>▸ close all</Text>
             </Button>
           </Box>
           {GROUPS.map(g => {
@@ -606,14 +615,14 @@ export const register: Register = on => {
                 <Box flexDirection="row" gap={1} alignItems="center">
                   {art(`g-${g.group}`, ICONS[g.icon] ?? [], `${g.title} icon`, 2)}
                   <Button key={`group:${g.group}`} plain label={`${g.title} (${list.length})`} onPress={toggleFold(g.group)}>
-                    <Text bold>
+                    <Text color={INK.text} bold>
                       {isFolded ? '▸' : '▾'} {g.title.toUpperCase()}
                     </Text>{' '}
-                    <Text dimColor>({query ? `${list.length} of ${total}` : total})</Text>
+                    <Text color={INK.dim}>({query ? `${list.length} of ${total}` : total})</Text>
                   </Button>
                 </Box>
                 {isFolded ? null : list.length === 0 ? (
-                  <Text dimColor>{query ? 'nothing matches' : 'none'}</Text>
+                  <Text color={INK.dim}>{query ? 'nothing matches' : 'none'}</Text>
                 ) : (
                   list.map(entryRow)
                 )}
@@ -621,15 +630,15 @@ export const register: Register = on => {
             )
           })}
           {snap.notes.map((n, i) => (
-            <Text key={`note-${i}`} color="warning" wrap="wrap">
+            <Text key={`note-${i}`} color={INK.warn} wrap="wrap">
               ! {n}
             </Text>
           ))}
-          <Text dimColor wrap="wrap">
+          <Text color={INK.dim} wrap="wrap">
             ● enabled ○ disabled ▲ update ! needs a look ◌ unknown · click an entry for its commands, skills and tools.
           </Text>
           {snap.cli ? (
-            <Text dimColor wrap="truncate-middle">
+            <Text color={INK.dim} wrap="truncate-middle">
               Lists from {snap.cli}
             </Text>
           ) : null}
@@ -637,7 +646,7 @@ export const register: Register = on => {
       )
 
     return (
-      <Box flexDirection="column" gap={1}>
+      <Box flexDirection="column" gap={1} backgroundColor={INK.bg}>
         {header}
         {current === 'limits' ? limitsTab : installedTab}
       </Box>
