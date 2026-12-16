@@ -2,6 +2,7 @@ import type { SessionUsage } from 'claude-code'
 import { expect, test } from 'claude-code/testing'
 
 import {
+  accountOrigin,
   attentionOf,
   cleanSource,
   compareVersions,
@@ -50,6 +51,8 @@ const MCP_LIST = [
 
 const NOTES = `${HOME}/.claude/plugins/cache/my-market/notes/1.2.0`
 const MARKET = `${HOME}/.claude/plugins/marketplaces/my-market`
+// The desktop app's copy of the claude.ai account's plugins.
+const RPM = `${LOCAL}/Claude-Data/claude_abc/rpm/acct0001/org00001`
 const FILES: Record<string, string> = {
   [`${HOME}/.claude/plugins/known_marketplaces.json`]: JSON.stringify({
     'my-market': {
@@ -73,6 +76,16 @@ const FILES: Record<string, string> = {
       'notes@my-market': [{ scope: 'user', installedAt: '2026-10-01T08:00:00.000Z', lastUpdated: '2026-11-02T08:00:00.000Z', gitCommitSha: 'abc1234' }],
     },
   }),
+  [`${RPM}/manifest.json`]: JSON.stringify({
+    lastUpdated: 1,
+    plugins: [
+      { id: 'plugin_setup', name: 'a382e72d-390f-41fe-bb53-eeb7050ed284', updatedAt: '2026-12-06T04:43:16Z', marketplaceName: 'anthropic-plugin-directory', marketplaceKind: 'other_catalog' },
+      { id: 'plugin_upload', name: 'my-report', updatedAt: '2026-10-10T07:57:40Z', marketplaceName: 'My Uploads', marketplaceKind: 'account_uploads', convertedSkill: true },
+      { id: '../evil', name: 'evil-plugin' },
+    ],
+  }),
+  [`${RPM}/plugin_setup/.claude-plugin/plugin.json`]: JSON.stringify({ name: 'claude-code-setup', version: '1.0.1', description: 'Set up Claude Code' }),
+  [`${RPM}/plugin_setup/skills/claude-automation-recommender/SKILL.md`]: '---\nname: claude-automation-recommender\ndescription: Recommend automations for a codebase\n---\n',
   // The skills-folder plugin is switched off in the user's settings.
   [`${HOME}/.claude/settings.json`]: JSON.stringify({ enabledPlugins: { 'dashboard@skills-dir': false }, env: { SECRET: SECRET_ENV } }),
   [`${NOTES}/.claude-plugin/plugin.json`]: JSON.stringify({ name: 'notes', description: 'Take notes' }),
@@ -101,6 +114,9 @@ const DIRS: Record<string, { name: string; kind: 'file' | 'dir' }[]> = {
   ],
   [`${CWD}/.claude/skills`]: [{ name: 'deploy', kind: 'dir' }],
   [`${LOCAL}/Claude-Data`]: [{ name: 'claude_abc', kind: 'dir' }],
+  [`${LOCAL}/Claude-Data/claude_abc/rpm`]: [{ name: 'acct0001', kind: 'dir' }],
+  [`${LOCAL}/Claude-Data/claude_abc/rpm/acct0001`]: [{ name: 'org00001', kind: 'dir' }],
+  [`${RPM}/plugin_setup/skills`]: [{ name: 'claude-automation-recommender', kind: 'dir' }],
   [APPCC]: [
     { name: '2.1.300', kind: 'dir' },
     { name: '2.1.345', kind: 'dir' },
@@ -146,7 +162,11 @@ function machine(on: On, runs: string[][], o: Overrides = {}) {
     // Like a desktop session: no CLAUDE_CODE_EXECPATH, claude not on PATH.
     ({ value: e.name === 'USERPROFILE' ? 'C:\\Users\\tester' : e.name === 'LOCALAPPDATA' ? 'C:\\Users\\tester\\AppData\\Local' : undefined }),
   )
-  on('fs.exists', (_, e) => ({ value: EXES.has(fixturePath(e.path)) || FILES[fixturePath(e.path)] !== undefined }))
+  on('fs.exists', (_, e) => {
+    const at = fixturePath(e.path)
+    // A file, or a folder that holds one.
+    return { value: EXES.has(at) || FILES[at] !== undefined || DIRS[at] !== undefined || Object.keys(FILES).some(f => f.startsWith(`${at}/`)) }
+  })
   on('session.version', () => ({ value: { version: '2.1.345', base: '2.1.345' } }))
   on('session.cwd', () => ({ value: CWD }))
   on('fs.read', (_, e) => {
@@ -172,6 +192,7 @@ function machine(on: On, runs: string[][], o: Overrides = {}) {
       { name: 'notes:jot', description: 'Write a quick note into the inbox.', source: 'plugin', plugin: 'notes@my-market' },
       { name: 'review', description: 'Review a diff carefully', source: 'user' },
       { name: 'superpowers:brainstorming', description: 'Use before creative work', source: 'plugin', plugin: 'superpowers' },
+      { name: 'claude-code-setup:claude-automation-recommender', description: 'Recommend automations for a codebase', source: 'plugin', plugin: 'claude-code-setup' },
     ],
   }))
   on('tool.list', () => ({
@@ -256,6 +277,13 @@ test('versions compare as numbers, and CLI output may carry a warning first', as
     threw = true
   }
   expect(threw).toBe(true)
+})
+
+test('where an account plugin came from', async () => {
+  expect(accountOrigin('account_uploads', 'My Uploads')).toBe('your upload to claude.ai (My Uploads)')
+  expect(accountOrigin('other_catalog', 'anthropic-plugin-directory')).toBe('claude.ai plugin directory, through your account')
+  expect(accountOrigin('other_catalog', 'team-tools')).toBe('catalog “team-tools”, through your claude.ai account')
+  expect(accountOrigin(undefined, undefined)).toBe('your claude.ai account')
 })
 
 test('what needs a look', async () => {
@@ -366,7 +394,31 @@ for (const surface of ['desktop', 'terminal'] as const) {
     expect(installed).toContain('github')
     expect(installed).toContain('Failed to connect')
     expect(installed).toContain('superpowers')
-    expect(installed).toContain('claude_ai_Gmail (MCP)')
+
+    // The claude.ai account's plugins, with the versions their own files state.
+    expect(installed).toContain('ACCOUNT PLUGINS')
+    expect(installed).toContain('claude-code-setup')
+    expect(installed).toContain('v1.0.1 · account')
+    expect(installed).toContain('my-report')
+    expect(installed).toContain('2 account plugins')
+    expect(installed).toContain('1 other from the app') // superpowers alone: claude-code-setup is not counted twice
+    expect(installed.includes('evil')).toBe(false) // an id that is not a plain folder name is skipped
+
+    // The app's own MCP servers wait in a folded group.
+    expect(installed).toContain('APP TOOLS AND CONNECTORS')
+    expect(installed.includes('claude_ai_Gmail (MCP)')).toBe(false)
+    await ui.press({ key: 'group:connector' })
+    expect(await allText(ui)).toContain('claude_ai_Gmail (MCP)')
+
+    await ui.press({ key: 'entry:account:plugin_setup' })
+    const setup = await allText(ui)
+    expect(setup).toContain('claude.ai plugin directory, through your account')
+    expect(setup).toContain('Recommend automations for a codebase')
+    expect(setup).toContain('2026-12-06')
+    await ui.press({ key: 'entry:account:plugin_upload' })
+    const upload = await allText(ui)
+    expect(upload).toContain('your upload to claude.ai (My Uploads)')
+    expect(upload).toContain('A skill the app turned into a plugin.')
 
     // Expanding a plugin lists its skills, commands, server and tools, and its facts.
     await ui.press({ key: 'entry:plugin:notes@my-market:user' })

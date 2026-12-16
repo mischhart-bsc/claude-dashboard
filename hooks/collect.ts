@@ -308,6 +308,60 @@ export function tilde(p: string, home: string): string {
   return normPath(n).startsWith(normPath(home)) ? `~${n.slice(home.length)}` : n
 }
 
+// ---------- the desktop app's own folders ----------
+
+/**
+ * The folders where a Claude desktop app may keep its data: its copy of
+ * claude (claude-code/) and the plugins of the claude.ai account (rpm/).
+ * Only places that exist are returned; nothing is created.
+ */
+export async function appDataDirs($: $, p: Paths): Promise<string[]> {
+  const out: string[] = []
+  if (p.localAppData) {
+    for (const d of await listDir($, `${p.localAppData}/Claude-Data`))
+      if (d.kind === 'dir') out.push(`${p.localAppData}/Claude-Data/${d.name}`)
+    out.push(`${p.localAppData}/Claude`, `${p.localAppData}/AnthropicClaude`)
+  }
+  if (p.appData) out.push(`${p.appData}/Claude`, `${p.appData}/Claude-Data`)
+  if (!p.isWindows) out.push(`${p.home}/Library/Application Support/Claude`, `${p.home}/.config/Claude`)
+  return out
+}
+
+/** A name that is an id the app made up (a UUID), not one a person reads. */
+function isUuid(v: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v)
+}
+
+/**
+ * The folders that hold the account's plugins: <app data>/rpm/<account>/<org>,
+ * each with a manifest.json. Those of this session's account and organization
+ * when the session names them and one matches; else every one found.
+ */
+async function accountPluginDirs($: $, p: Paths, accountId?: string, orgId?: string): Promise<string[]> {
+  const found: { dir: string; account: string; org: string }[] = []
+  for (const base of await appDataDirs($, p)) {
+    for (const a of await listDir($, `${base}/rpm`)) {
+      if (a.kind !== 'dir') continue
+      for (const o of await listDir($, `${base}/rpm/${a.name}`)) {
+        const dir = `${base}/rpm/${a.name}/${o.name}`
+        if (o.kind === 'dir' && (await exists($, `${dir}/manifest.json`))) found.push({ dir, account: a.name, org: o.name })
+      }
+    }
+  }
+  const mine = found.filter(
+    f => accountId && orgId && accountId.toLowerCase().startsWith(f.account.toLowerCase()) && orgId.toLowerCase().startsWith(f.org.toLowerCase()),
+  )
+  return (mine.length ? mine : found).map(f => f.dir)
+}
+
+/** Where an account plugin came from, in words. */
+export function accountOrigin(kind: string | undefined, catalog: string | undefined): string {
+  if (kind === 'account_uploads') return 'your upload to claude.ai (My Uploads)'
+  if (catalog === 'anthropic-plugin-directory') return 'claude.ai plugin directory, through your account'
+  if (catalog) return `catalog “${oneLine(catalog, 60)}”, through your claude.ai account`
+  return 'your claude.ai account'
+}
+
 // ---------- finding and running the claude program ----------
 
 /**
@@ -324,14 +378,7 @@ export async function claudeCandidates($: $, p: Paths): Promise<string[]> {
   if (fromEnv) out.push(fromEnv.replace(/\\/g, '/'))
 
   const running = await $.session.version().then(v => v.version, () => undefined)
-  const appRoots: string[] = []
-  if (p.localAppData) {
-    for (const d of await listDir($, `${p.localAppData}/Claude-Data`))
-      if (d.kind === 'dir') appRoots.push(`${p.localAppData}/Claude-Data/${d.name}/claude-code`)
-    appRoots.push(`${p.localAppData}/Claude/claude-code`, `${p.localAppData}/AnthropicClaude/claude-code`)
-  }
-  if (p.appData) appRoots.push(`${p.appData}/Claude/claude-code`, `${p.appData}/Claude-Data/claude-code`)
-  if (!p.isWindows) appRoots.push(`${p.home}/Library/Application Support/Claude/claude-code`, `${p.home}/.config/Claude/claude-code`)
+  const appRoots = (await appDataDirs($, p)).map(d => `${d}/claude-code`)
   const exeNames = p.isWindows ? ['claude.exe'] : ['claude']
   for (const root of appRoots) {
     const versions = (await listDir($, root))
@@ -663,6 +710,52 @@ export async function collect($: $): Promise<Collected> {
     entries.push(entry)
   }
 
+  // ----- plugins of the claude.ai account, which the desktop app keeps in its own folder -----
+  const [accountId, orgId] = await Promise.all([
+    $.env.get('CLAUDE_CODE_ACCOUNT_UUID').then(v => v || undefined, () => undefined),
+    $.env.get('CLAUDE_CODE_ORGANIZATION_UUID').then(v => v || undefined, () => undefined),
+  ])
+  for (const dir of await accountPluginDirs($, p, accountId, orgId)) {
+    const manifest = await readJson($, `${dir}/manifest.json`)
+    for (const pl of (Array.isArray(manifest?.plugins) ? manifest.plugins : []).map(obj)) {
+      const folderId = str(pl.id)
+      // The id names a folder: plain letters, digits, _ and - only.
+      if (!folderId || !/^[\w-]+$/.test(folderId)) continue
+      const id = `account:${folderId}`
+      if (entries.some(x => x.id === id)) continue
+      const root = `${dir}/${folderId}`
+      const pj = await readJson($, `${root}/.claude-plugin/plugin.json`)
+      const listedName = str(pl.name)
+      const name = str(pj?.name) ?? (listedName && !isUuid(listedName) ? listedName : folderId)
+      seenPlugins.add(name)
+      const items = (await exists($, root)) ? await scanPluginFolder($, root) : []
+      const loaded = commandsOfPlugin(name)
+      for (const c of loaded) if (!items.some(i => i.name === c.name || `${name}:${i.name}` === c.name)) items.push(c)
+      items.push(...toolsWithPrefix(`mcp__plugin_${name.replace(/[^A-Za-z0-9_-]/g, '_')}_`))
+      const isModule = await isMod($, root)
+      entries.push({
+        id,
+        group: 'account',
+        name,
+        version: str(pj?.version) ?? UNKNOWN,
+        scope: 'account',
+        enabled: loaded.length > 0 ? 'yes' : UNKNOWN,
+        origin: accountOrigin(str(pl.marketplaceKind), str(pl.marketplaceName)),
+        description: [
+          isModule ? 'A mod.' : '',
+          oneLine(str(pj?.description)) || (pl.convertedSkill === true ? 'A skill the app turned into a plugin.' : ''),
+        ]
+          .filter(Boolean)
+          .join(' '),
+        items,
+        itemsNote: items.length === 0 ? 'Its files are not on this computer yet.' : undefined,
+        path: tilde(root, p.home),
+        installed: day(pl.updatedAt),
+        homepage: safeHomepage(pj?.homepage) ?? safeHomepage(pj?.repository),
+      })
+    }
+  }
+
   // ----- skills folders: personal (~/.claude/skills) and project (.claude/skills) -----
   const skillRoots: { dir: string; scope: string }[] = [
     { dir: `${p.config}/skills`, scope: 'user' },
@@ -827,7 +920,7 @@ export async function collect($: $): Promise<Collected> {
   for (const [name, items] of appServers)
     entries.push({
       id: `app-mcp:${name}`,
-      group: 'app',
+      group: 'connector',
       name: `${name} (MCP)`,
       version: UNKNOWN,
       scope: 'app (this session)',

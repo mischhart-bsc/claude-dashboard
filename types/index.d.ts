@@ -10,7 +10,12 @@ export type DashboardItem = {
 
 export type DashboardEntry = {
   id: string
-  group: 'plugin' | 'mod' | 'skill' | 'mcp' | 'app'
+  /**
+   * plugin and mod: from `claude plugin list`; account: the claude.ai account's
+   * plugins the desktop app keeps; app: plugins only the session knows;
+   * connector: MCP servers the app or claude.ai adds.
+   */
+  group: 'plugin' | 'mod' | 'account' | 'skill' | 'mcp' | 'app' | 'connector'
   name: string
   /** "unknown" when no source states it. */
   version: string

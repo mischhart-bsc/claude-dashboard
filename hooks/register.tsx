@@ -33,7 +33,8 @@ const TITLE = 'Dashboard'
 
 const tab = atom({ plugin: 'dashboard', key: 'tab' } as const, 'limits' as DashboardTab)
 const expanded = atom({ plugin: 'dashboard', key: 'expanded' } as const, [] as string[])
-const collapsed = atom({ plugin: 'dashboard', key: 'collapsed' } as const, [] as string[])
+// The app's own MCP servers are many and rarely what you look for: folded at first.
+const collapsed = atom({ plugin: 'dashboard', key: 'collapsed' } as const, ['connector'] as string[])
 const filter = atom({ plugin: 'dashboard', key: 'filter' } as const, '')
 const busy = atom({ plugin: 'dashboard', key: 'busy' } as const, false)
 const EMPTY: DashboardSnapshot = { at: 0, entries: [], notes: [] }
@@ -183,9 +184,11 @@ type Group = DashboardEntry['group']
 const GROUPS: { group: Group; title: string; icon: string }[] = [
   { group: 'plugin', title: 'Plugins', icon: 'cartridge' },
   { group: 'mod', title: 'Mods', icon: 'star' },
+  { group: 'account', title: 'Account plugins', icon: 'cloud' },
   { group: 'skill', title: 'Skills', icon: 'book' },
   { group: 'mcp', title: 'MCP servers', icon: 'server' },
-  { group: 'app', title: 'From the app', icon: 'cloud' },
+  { group: 'app', title: 'Other plugins from the app', icon: 'heart' },
+  { group: 'connector', title: 'App tools and connectors', icon: 'server' },
 ]
 
 /** The glyph and color an entry's row starts with. */
@@ -525,9 +528,11 @@ export const register: Register = on => {
     const summary = [
       `${count('plugin')} plugins`,
       `${count('mod')} mods`,
+      ...(count('account') ? [`${count('account')} account plugins`] : []),
       `${count('skill')} skills`,
       `${count('mcp')} MCP`,
-      ...(count('app') ? [`${count('app')} from the app`] : []),
+      ...(count('app') ? [`${count('app')} other from the app`] : []),
+      ...(count('connector') ? [`${count('connector')} app connectors`] : []),
     ].join(' · ')
 
     const installedTab =
@@ -579,8 +584,10 @@ export const register: Register = on => {
           {GROUPS.map(g => {
             const list = sortEntries(visible.filter(x => x.group === g.group))
             const total = count(g.group)
-            if (total === 0 && g.group === 'app') return null
-            const isFolded = folded.includes(g.group)
+            // Groups only some setups have stay away while empty.
+            if (total === 0 && (g.group === 'account' || g.group === 'app' || g.group === 'connector')) return null
+            // A filter shows its matches even in a folded group.
+            const isFolded = !query && folded.includes(g.group)
             return (
               <Box key={`group-${g.group}`} flexDirection="column" marginBottom={1}>
                 <Box flexDirection="row" gap={1} alignItems="center">

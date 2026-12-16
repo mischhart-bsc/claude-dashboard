@@ -3,7 +3,7 @@
 A cute, **read-only** pixel-art sidebar for [Claude Code](https://claude.com/claude-code). It opens at the start of every session and shows two tabs:
 
 - **Limits**: your 5-hour and weekly plan usage with reset times, how full the context window is, and Claude Code's estimate of the session cost. A small pixel mascot shows the mood: comfy, getting full, or almost out.
-- **Installed**: everything on your machine, including plugins, mods, skills, slash commands and MCP servers. Each shows its version, scope (user, project or local), whether it is enabled, and where it came from. Click an entry to see its commands, skills and tools, each with a one-line description.
+- **Installed**: everything on your machine, including plugins, mods, skills, slash commands and MCP servers. It also lists the plugins you added to your claude.ai account in the desktop app. Each shows its version, scope (user, project, local or account), whether it is enabled, and where it came from. Click an entry to see its commands, skills and tools, each with a one-line description.
 
 ![Pixel Dashboard preview: the Limits tab on the left, the Installed tab on the right](docs/preview.png)
 
@@ -50,6 +50,17 @@ Start a new session (or run `/reload-plugins`). The sidebar opens by itself.
 
 Row glyphs: `●` enabled, `○` disabled, `▲` update in the marketplace catalog, `!` needs a look (a server that failed or waits for approval), `◌` not known.
 
+The list has these groups:
+
+| Group | What is in it |
+| --- | --- |
+| Plugins, Mods | what `claude plugin list` reports, in every scope |
+| Account plugins | plugins you added to your claude.ai account (from the plugin directory or uploaded), which the desktop app downloads into its own folder |
+| Skills | personal and project skills and slash commands |
+| MCP servers | servers from `~/.claude.json` and the project's `.mcp.json` |
+| Other plugins from the app | plugins this session has that no file on disk explains |
+| App tools and connectors | MCP servers the desktop app or claude.ai adds. Folded at first; a filter still finds what is inside |
+
 The **Needs a look** box at the top of the Installed tab collects what may want your attention: MCP servers that failed to connect, need you to sign in or wait for approval, plugins with a newer version in their marketplace catalog, and plugins no longer listed in it.
 
 ## What it reads, and what it never does
@@ -63,6 +74,7 @@ It reads:
 - `~/.claude/skills`, `~/.claude/commands`, and the project's `.claude/skills` and `.claude/commands`
 - the names and types of MCP servers in `~/.claude.json` and the project's `.mcp.json`
 - `enabledPlugins` from `~/.claude/settings.json` and the project's `.claude/settings.json` and `settings.local.json`
+- in the desktop app's data folder (on Windows `%LOCALAPPDATA%\Claude-Data\…\rpm\…`), the `manifest.json` of your claude.ai account's plugins and each plugin's `.claude-plugin/plugin.json`, skills, commands and agents
 - the session's own usage numbers, commands and tools, which Claude Code gives every mod
 
 It never shows API keys, tokens or environment values. It never reads an MCP server's command, arguments, environment, headers or URL from a config file. From `claude mcp list` it keeps only the server name and the status, never the command or URL in the middle of the line. It strips credentials and query strings from every link it shows, and masks anything shaped like a key.
@@ -75,7 +87,7 @@ Where no source states a version, it shows `unknown` rather than guessing.
 
 - **The 5-hour and weekly limits** appear only after Claude's first reply in a session, and only on a Claude subscription (Pro or Max). Until then they read `unknown`. If a reset time passes, the bar turns grey until the next reply brings fresh numbers.
 - **Which side the sidebar docks on** is up to Claude Code. In the desktop app and a wide terminal it docks beside the chat. In a narrow terminal it sits above the prompt.
-- **Plugins the desktop app adds** for a session are not in `claude plugin list`. They appear under **From the app**, known only by their commands and tools, with version `unknown`.
+- **Plugins from your claude.ai account** are not in `claude plugin list`. The dashboard finds them in the desktop app's data folder, which it knows on Windows. Elsewhere, and for any plugin the session has that no file explains, they appear under **Other plugins from the app**, known only by their commands and tools, with version `unknown`.
 - **MCP tools** are listed only for servers that are connected in the current session.
 - **In the terminal**, the pixel art is drawn with half-block characters. Terminals without true color show approximate colors.
 
