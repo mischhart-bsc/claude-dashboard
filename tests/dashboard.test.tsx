@@ -146,7 +146,7 @@ const PANE = {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Body = Extract<Parameters<typeof test>[1], (...args: any[]) => any>
 type On = Parameters<Body>[1]
-type Overrides = { usage?: SessionUsage; onOpen?: (id: string) => void; brokenExe?: string }
+type Overrides = { usage?: SessionUsage; onOpen?: (id: string) => void; brokenExe?: string; onRegister?: (name: string) => void }
 
 /**
  * The fixture's own spelling of a path. The fixtures use Windows paths; on
@@ -217,6 +217,10 @@ function machine(on: On, runs: string[][], o: Overrides = {}) {
   on('ui.open', (_, e) => {
     o.onOpen?.(e.id)
     return { value: { isPlaced: true } }
+  })
+  on('command.register', (_, e) => {
+    o.onRegister?.(e.name)
+    return { value: { command: e.name } }
   })
   on('clock.every', () => ({ value: undefined }))
   on('session.start', (_, e) => ({ cwd: e.cwd }))
@@ -528,35 +532,45 @@ test('a limit whose reset time has passed is shown as old, not as current', asyn
   await ui.unmount()
 })
 
-test('/dashboard opens the pane, and so do startup and /clear; /dashboard close closes it', async ($, on) => {
+test('/pixel-dashboard is registered and opens the pane; startup and /clear open it too', async ($, on) => {
   const opened: string[] = []
   const closed: string[] = []
-  machine(on, [], { onOpen: id => opened.push(id) })
+  const registered: string[] = []
+  machine(on, [], { onOpen: id => opened.push(id), onRegister: name => registered.push(name) })
   on('ui.close', (_, e) => {
     closed.push(e.id)
     return { value: undefined }
   })
   await $.session.start({ cwd: CWD, surface: 'desktop', isInteractive: true })
   expect(opened).toContain('dashboard')
+  // Only /pixel-dashboard, never the name Claude Code keeps for itself.
+  expect(registered).toEqual(['pixel-dashboard'])
 
   opened.length = 0
   await $.classic.SessionStart({ source: 'clear' })
   expect(opened).toContain('dashboard')
 
-  const run = (args: string) =>
+  const run = (command: string, args: string) =>
     $.command.run({
-      command: 'dashboard',
+      command,
       args,
       origin: { kind: 'composer' },
       presentation: { isFullscreen: false, columns: 120 },
     } as Parameters<typeof $.command.run>[0])
 
   opened.length = 0
-  const r = await run('')
+  const r = await run('pixel-dashboard', 'installed')
   expect(opened).toContain('dashboard')
   expect(JSON.stringify(r)).toContain('Dashboard opened.')
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  expect(await allText(ui)).toContain('PLUGINS') // it opened on the Installed tab
+  await ui.unmount()
 
-  const c = await run('close')
+  opened.length = 0
+  await run('pixel-dashboard', '')
+  expect(opened).toContain('dashboard')
+
+  const c = await run('pixel-dashboard', 'close')
   expect(closed).toContain('dashboard')
   expect(JSON.stringify(c)).toContain('Dashboard closed.')
 })

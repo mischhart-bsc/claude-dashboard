@@ -3,15 +3,15 @@
   "owner": { "name": "mischhart-bsc", "url": "https://github.com/mischhart-bsc" },
   "metadata": {
     "description": "Pixel Dashboard: a read-only pixel-art sidebar for Claude Code with your limits and everything you have installed",
-    "version": "1.1.0"
+    "version": "1.1.1"
   },
   "plugins": [
     {
       "name": "dashboard",
       "source": "./",
       "displayName": "Pixel Dashboard",
-      "description": "A read-only pixel-art sidebar: 5-hour and weekly limits, context fill and session cost, plus every local plugin, mod, skill and MCP server with its commands, skills and tools. Opens in every session; /dashboard brings it back.",
-      "version": "1.1.0",
+      "description": "A read-only pixel-art sidebar: 5-hour and weekly limits, context fill and session cost, plus every local plugin, mod, skill and MCP server with its commands, skills and tools. Opens in every session; /pixel-dashboard brings it back.",
+      "version": "1.1.1",
       "author": { "name": "mischhart-bsc", "url": "https://github.com/mischhart-bsc" },
       "homepage": "https://github.com/mischhart-bsc/claude-dashboard",
       "repository": "https://github.com/mischhart-bsc/claude-dashboard",

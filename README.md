@@ -39,14 +39,16 @@ Start a new session (or run `/reload-plugins`). The sidebar opens by itself.
 | You do | It does |
 | --- | --- |
 | start, resume or `/clear` a session | the sidebar opens (on the right where the app has room) |
-| `/dashboard` | opens it again after you closed it, and refreshes |
-| `/dashboard limits` or `/dashboard installed` | opens it on that tab |
-| `/dashboard close` | closes it |
+| `/pixel-dashboard` | opens it again after you closed it, and refreshes |
+| `/pixel-dashboard limits` or `/pixel-dashboard installed` | opens it on that tab |
+| `/pixel-dashboard close` | closes it |
 | `1` / `2` while the pane has focus | switches to the Limits or Installed tab |
 | `r` or **↻ Refresh** | reads everything again |
 | click an entry | shows its details: version, scope, folder, catalog status, homepage, and its commands, skills and tools |
 | type in **Filter** | narrows the list by name, description, skill or tool name |
 | click a group title | folds or unfolds the group |
+
+The command is `/pixel-dashboard`: `/dashboard` itself is a name Claude Code keeps for its own use.
 
 Row glyphs: `●` enabled, `○` disabled, `▲` update in the marketplace catalog, `!` needs a look (a server that failed or waits for approval), `◌` not known.
 
@@ -124,7 +126,7 @@ Layout:
 .claude-plugin/marketplace.json   makes this repository its own marketplace
 .claude-plugin/icon.png           the plugin icon
 hooks/hooks.json                  names the hooks module
-hooks/register.tsx                the pane, the /dashboard command, the session hooks
+hooks/register.tsx                the pane, the /pixel-dashboard command, the session hooks
 hooks/collect.ts                  reads what is installed (read-only)
 hooks/pixel.ts                    palette, sprites, pixel font, SVG and terminal drawing
 types/index.d.ts                  the shape of the pane's state

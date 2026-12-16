@@ -60,10 +60,10 @@ const limits = `
 const row = (glyph, cls, name, facts, open = false) =>
   `<div class="row"><span class="${cls}">${glyph}</span> ${open ? '▾' : '▸'} ${name} <span class="dim">${facts}</span></div>`
 
-const group = (iconName, title, count, rows) => `
+const group = (iconName, title, count, rows, folded = false) => `
   <div class="group">
-    <div class="ghead">${icon(iconName)}<b>▾ ${title}</b> <span class="dim">(${count})</span></div>
-    ${rows.join('')}
+    <div class="ghead">${icon(iconName)}<b>${folded ? '▸' : '▾'} ${title}</b> <span class="dim">(${count})</span></div>
+    ${folded ? '' : rows.join('')}
   </div>`
 
 const installed = `
@@ -71,7 +71,7 @@ const installed = `
     <div class="title">Dashboard</div>
     ${header('happy', 'All comfy! Plenty of room left.', 'installed')}
     <div class="gap"></div>
-    <div>3 plugins · 2 mods · 4 skills · 3 MCP <span class="warn">· ▲ 1 update</span></div>
+    <div>3 plugins · 1 mods · 3 account plugins · 2 skills · 2 MCP · 22 app connectors <span class="warn">· ▲ 1 update</span></div>
     <div class="card">
       <div class="label">${icon('alert')}<b class="warn">Needs a look (2)</b></div>
       <div>· notes@acme-tools <span class="dim">— update 1.4.0 available</span></div>
@@ -88,16 +88,21 @@ const installed = `
           <div><span class="k">Installed</span>2026-11-02</div>
           <div class="kind">skills (1)</div>
           <div>· jot <span class="dim">— Write a quick note into the inbox</span></div>
-          <div class="kind">tools (2)</div>
+          <div class="kind">tools (1)</div>
           <div>· search <span class="dim">— Find notes by text</span></div>
-          <div>· add <span class="dim">— Add a note</span></div>
         </div>`,
       row('●', 'ok', 'github@claude-plugins', 'v2.0.1 · user'),
       row('○', 'off', 'linter@acme-tools', 'v0.9.0 · project · disabled'),
     ])}
-    ${group('star', 'MODS', 2, [row('●', 'ok', 'dashboard@claude-dashboard', 'v1.0.0 · user'), row('●', 'ok', 'usage-pane@claude-usage-pane', 'v0.2.0 · user')])}
-    ${group('book', 'SKILLS', 4, [row('●', 'ok', 'review', 'v unknown · user'), row('●', 'ok', 'deploy', 'v unknown · project')])}
-    ${group('server', 'MCP SERVERS', 3, [row('!', 'bad', 'postgres', 'v unknown · project · Failed to connect'), row('●', 'ok', 'github', 'v unknown · user · Connected')])}
+    ${group('star', 'MODS', 1, [row('●', 'ok', 'dashboard@claude-dashboard', 'v1.1.1 · user')])}
+    ${group('cloud', 'ACCOUNT PLUGINS', 3, [
+      row('●', 'ok', 'claude-code-setup', 'v1.0.1 · account'),
+      row('●', 'ok', 'superpowers', 'v7.1.0 · account'),
+      row('●', 'ok', 'my-report', 'v unknown · account'),
+    ])}
+    ${group('book', 'SKILLS', 2, [row('●', 'ok', 'review', 'v unknown · user'), row('●', 'ok', 'deploy', 'v unknown · project')])}
+    ${group('server', 'MCP SERVERS', 2, [row('!', 'bad', 'postgres', 'v unknown · project · Failed to connect'), row('●', 'ok', 'github', 'v unknown · user · Connected')])}
+    ${group('server', 'APP TOOLS AND CONNECTORS', 22, [], true)}
   </div>`
 
 const css = `

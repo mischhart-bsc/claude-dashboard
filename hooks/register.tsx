@@ -1,7 +1,8 @@
 // dashboard: a read-only sidebar in static pixel art. Limits (5-hour,
 // weekly, context fill, session cost) and everything installed locally
 // (plugins, mods, skills, MCP servers) with what each one adds.
-// It opens at every session start, resume and /clear; /dashboard reopens it.
+// It opens at every session start, resume and /clear; /pixel-dashboard
+// reopens it.
 // It reads files and runs `claude plugin list --json` and `claude mcp list`;
 // it writes nothing to disk and changes no setting.
 
@@ -30,6 +31,10 @@ type $ = EngineInterface
 
 const PANE = 'dashboard'
 const TITLE = 'Dashboard'
+
+// "/dashboard" is a name Claude Code keeps for itself (and the desktop app
+// does not offer it), so the pane opens with /pixel-dashboard. The hook does
+// not answer "dashboard", so Claude Code's own command stays its own.
 
 const tab = atom({ plugin: 'dashboard', key: 'tab' } as const, 'limits' as DashboardTab)
 const expanded = atom({ plugin: 'dashboard', key: 'expanded' } as const, [] as string[])
@@ -229,8 +234,16 @@ function enabledWord(x: DashboardEntry): string {
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const started = await next(e)
-    // "/dashboard" is a name Claude Code reserves, so it is not registered:
-    // the command.run hook below answers it instead.
+    try {
+      await $.command.register({
+        name: 'pixel-dashboard',
+        description: 'Open the pixel dashboard: limits and everything installed',
+        argumentHint: '[limits|installed|close]',
+        immediate: true,
+      })
+    } catch {
+      // Another plugin holds the name: the pane still opens at every start.
+    }
     void openPane($)
     void refresh($)
     $.clock.every(60_000, () => refreshUsage($))
@@ -252,11 +265,11 @@ export const register: Register = on => {
     return next(e)
   })
 
-  on('command.run', { command: 'dashboard' }, async ($, e) => {
+  on('command.run', { command: 'pixel-dashboard' }, async ($, e) => {
     const arg = String(e.args ?? '').trim().toLowerCase()
     if (arg === 'close') {
       await $.ui.close({ id: PANE })
-      return { text: 'Dashboard closed. /dashboard brings it back.' }
+      return { text: 'Dashboard closed. /pixel-dashboard brings it back.' }
     }
     if (arg === 'limits' || arg === 'installed') await update($, tab, () => arg as DashboardTab)
     const placed = await openPane($, true)
